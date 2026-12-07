@@ -3,6 +3,8 @@ package com.greatwebguy.application;
 import java.io.IOException;
 import java.net.URL;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import javafx.animation.Animation.Status;
@@ -19,7 +21,13 @@ import javafx.fxml.Initializable;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar.ButtonData;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.control.Label;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.media.AudioClip;
@@ -55,6 +63,11 @@ public class TimeController implements Initializable {
 
 	@FXML // fx:id="muteButton"
 	private Button muteButton;
+
+	@FXML
+	private Button mcpButton;
+
+	private String mcpUrl;
 
 	@FXML // fx:id="timerLabel"
 	private Label timerLabel;
@@ -105,6 +118,38 @@ public class TimeController implements Initializable {
 		skipButton.setOnAction(event -> skipButtonPressed());
 		settingsButton.setOnAction(event -> settingsButtonPressed(((Node) event.getSource()).getScene().getWindow()));
 		muteButton.setOnAction(event -> muteButtonPressed());
+		mcpButton.setOnAction(event -> mcpButtonPressed(((Node) event.getSource()).getScene().getWindow()));
+		setMcpUrl(null);
+	}
+
+	/** Called once the MCP server has started; null if it is off or failed to start. */
+	void setMcpUrl(String url) {
+		mcpUrl = url;
+		mcpButton.setOpacity(url == null ? 0.4 : 1.0);
+		mcpButton.setTooltip(new Tooltip(url == null ? "MCP server is off" : "MCP server: " + url));
+	}
+
+	private void mcpButtonPressed(Window owner) {
+		Alert alert = new Alert(Alert.AlertType.INFORMATION);
+		alert.initOwner(owner);
+		alert.setTitle("MCP Server");
+		if (mcpUrl == null) {
+			alert.setHeaderText("The MCP server is not running");
+			alert.setContentText("It is turned off with MOBTIME_MCP_PORT=off, or its port was in use. "
+					+ "Set MOBTIME_MCP_PORT to a free port and restart MobTime.");
+			alert.showAndWait();
+			return;
+		}
+		String command = "claude mcp add --transport http mobtime " + mcpUrl;
+		alert.setHeaderText("AI agents can control MobTime at\n" + mcpUrl);
+		alert.setContentText("To connect Claude Code, run:\n" + command);
+		ButtonType copy = new ButtonType("Copy command", ButtonData.LEFT);
+		alert.getButtonTypes().setAll(copy, ButtonType.CLOSE);
+		alert.showAndWait().filter(copy::equals).ifPresent(b -> {
+			ClipboardContent content = new ClipboardContent();
+			content.putString(command);
+			Clipboard.getSystemClipboard().setContent(content);
+		});
 	}
 
 	// Largest size at which the widest timer text ("Rotate") fits the given area.
@@ -170,21 +215,72 @@ public class TimeController implements Initializable {
 	}
 
 	private void muteButtonPressed() {
-		if (Settings.instance().isMuted()) {
-			Settings.instance().setMuted(false);
-			FontIcon icon = new FontIcon("fas-bell-slash");
-			icon.setIconColor(Color.WHITE);
-			muteButton.setGraphic(icon);
-			muteButton.setText("Mute");
-			Settings.instance().storeMuteStatus();
-		} else {
-			Settings.instance().setMuted(true);
-			FontIcon icon = new FontIcon("fas-bell");
-			icon.setIconColor(Color.WHITE);
-			muteButton.setGraphic(icon);
-			muteButton.setText("Unmute");
-			Settings.instance().storeMuteStatus();
+		setMuted(!Settings.instance().isMuted());
+	}
+
+	void setMuted(boolean muted) {
+		Settings.instance().setMuted(muted);
+		FontIcon icon = new FontIcon(muted ? "fas-bell" : "fas-bell-slash");
+		icon.setIconColor(Color.WHITE);
+		muteButton.setGraphic(icon);
+		muteButton.setText(muted ? "Unmute" : "Mute");
+		Settings.instance().storeMuteStatus();
+	}
+
+	// ---- Entry points for McpServer; call on the JavaFX thread. ----
+
+	void startFromMcp() {
+		startButtonPressed();
+	}
+
+	void pauseFromMcp() {
+		pauseTimer();
+	}
+
+	void stopFromMcp() {
+		resetTimer();
+	}
+
+	void skipFromMcp() {
+		skipButtonPressed();
+	}
+
+	String timerState() {
+		if ("Rotate".equals(timeMinutes.get())) {
+			return "rotate";
 		}
+		if (timeline != null) {
+			switch (timeline.getStatus()) {
+			case RUNNING:
+				return "running";
+			case PAUSED:
+				return "paused";
+			default:
+				break;
+			}
+		}
+		return "stopped";
+	}
+
+	Map<String, Object> status() {
+		Settings settings = Settings.instance();
+		String state = timerState();
+		Map<String, Object> status = new LinkedHashMap<>();
+		status.put("state", state);
+		if (state.equals("running") || state.equals("paused")) {
+			status.put("remainingSeconds", settings.getTime().toSecondOfDay());
+		}
+		status.put("turnLengthMinutes", settings.getStartTime());
+		status.put("typer", name(settings.getTyper()));
+		status.put("talker", name(settings.getTalker()));
+		status.put("next", name(settings.getUpNext()));
+		status.put("rotation", settings.users.stream().map(People::getName).toList());
+		status.put("muted", settings.isMuted());
+		return status;
+	}
+
+	private static String name(People person) {
+		return person == null ? null : person.getName();
 	}
 
 	private void showRotate() {

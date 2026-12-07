@@ -6,6 +6,7 @@ import java.io.FileNotFoundException;
 import java.io.FileReader;
 import java.io.PrintWriter;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.stream.Collectors;
 
 import javafx.beans.property.SimpleIntegerProperty;
@@ -118,13 +119,55 @@ public class Settings {
 		}
 		nextUserMessage.set(">> " + user.getName());
 
-		// Talker is the person after the typer; "Next" is the one after the talker.
-		// Breaks are not people, so they are skipped.
-		int index = getCurrentUser() + 1;
-		People talker = nextNonBreak(index);
+		People talker = getTalker();
 		talkerMessage.set(talker == null ? "" : "Talker: " + talker.getName());
-		People upNext = talker == null ? null : nextNonBreak(users.indexOf(talker) + 1);
+		People upNext = getUpNext();
 		upNextMessage.set(upNext == null ? "" : "Next: " + upNext.getName());
+	}
+
+	public People getTyper() {
+		return getUser(getCurrentUser());
+	}
+
+	// Talker is the person after the typer; "Next" is the one after the talker.
+	// Breaks are not people, so they are skipped.
+	public People getTalker() {
+		if (users.isEmpty()) {
+			return null;
+		}
+		return nextNonBreak(getCurrentUser() + 1);
+	}
+
+	public People getUpNext() {
+		People talker = getTalker();
+		return talker == null ? null : nextNonBreak(users.indexOf(talker) + 1);
+	}
+
+	/** Replaces the rotation, keeping the current typer's turn if they are still in it. */
+	public void replaceUsers(List<String> names) {
+		People typer = getTyper();
+		users.setAll(names.stream().map(People::new).toList());
+		int index = typer == null ? -1 : indexOfUser(typer.getName());
+		currentUser = Math.max(index, 0);
+		storeUsers();
+		updateUserDisplay();
+	}
+
+	public void setCurrentUser(String name) {
+		int index = indexOfUser(name);
+		if (index < 0) {
+			throw new IllegalArgumentException("No one named '" + name + "' is in the rotation");
+		}
+		setCurrentUser(index);
+	}
+
+	private int indexOfUser(String name) {
+		for (int i = 0; i < users.size(); i++) {
+			if (users.get(i).getName().equalsIgnoreCase(name)) {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	private People nextNonBreak(int startIndex) {
