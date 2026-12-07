@@ -1,0 +1,7 @@
+[tools]
+java = "temurin-21.0.1+12.1.LTS"
+
+[tasks.run]
+description = "Build and run MobTime (MCP server on http://127.0.0.1:7777/mcp)"
+run = "./gradlew run"
+run_windows = '.\gradlew.bat run'

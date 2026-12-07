@@ -26,12 +26,17 @@ import javafx.stage.WindowEvent;
 public class MobTime extends Application {
 	private Stage miniTimer;
 	private Stage mainStage;
+	private McpServer mcpServer;
 
 	@Override
 	public void start(Stage stage) {
 		try {
 			mainStage = stage;
-			Parent root = FXMLLoader.load(getClass().getResource("application.fxml"));
+			FXMLLoader loader = new FXMLLoader(getClass().getResource("application.fxml"));
+			Parent root = loader.load();
+			TimeController controller = loader.getController();
+			mcpServer = McpServer.start(controller);
+			controller.setMcpUrl(mcpServer == null ? null : mcpServer.url());
 			stage.setTitle("MobTime");
 			stage.getIcons().add(new Image(getClass().getResourceAsStream("icon.png")));
 			Scene scene = new Scene(root);
@@ -49,6 +54,13 @@ public class MobTime extends Application {
 			});
 		} catch (Exception e) {
 			e.printStackTrace();
+		}
+	}
+
+	@Override
+	public void stop() {
+		if (mcpServer != null) {
+			mcpServer.stop();
 		}
 	}
 
