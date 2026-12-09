@@ -5,7 +5,7 @@
 5. [ ] check the release process
 6. [ ] mcp
 7. [ ] self-updating with velo
-8. [ ] improve .github/workflows/package-mobtime.yaml - matrix / badges / build_and_test
+8. [x] improve .github/workflows/build-and-test.yaml - matrix / badges / build_and_test
 9. [ ] clean old branches
 10. [ ] tidy code
-11. [ ] 
+11. [ ]
