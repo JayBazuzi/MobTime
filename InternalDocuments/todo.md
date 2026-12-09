@@ -7,5 +7,5 @@
 7. [ ] self-updating with velo
 8. [ ] improve .github/workflows/package-mobtime.yaml - matrix / badges / build_and_test
 9. [ ] clean old branches
-10. [ ] tidy code
-11. [ ] 
+10. [x] tidy code
+11. [ ]
