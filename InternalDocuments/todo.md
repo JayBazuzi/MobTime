@@ -6,6 +6,6 @@
 6. [ ] mcp
 7. [ ] self-updating with velo
 8. [x] improve .github/workflows/build-and-test.yaml - matrix / badges / build_and_test
-9. [ ] clean old branches
+9. [x] clean old branches
 10. [ ] tidy code
 11. [ ]
